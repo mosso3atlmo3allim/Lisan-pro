@@ -13,7 +13,7 @@ jobs:
       - name: Extract ZIP
         run: |
           mkdir -p /tmp/src
-          unzip -o lisan-pro-ready-v3.zip -d /tmp/src
+          unzip -o lisan-pro-worflow-only.zip -d /tmp/src
           test -f /tmp/src/www/index.html && test -f /tmp/src/package.json
 
       - name: Setup Node.js & Java
