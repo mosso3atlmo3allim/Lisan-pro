@@ -1,0 +1,52 @@
+name: Unpack ZIP & Build APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract ZIP
+        run: |
+          mkdir -p /tmp/src
+          unzip -o lisan-pro-ready-v3.zip -d /tmp/src
+          test -f /tmp/src/www/index.html && test -f /tmp/src/package.json
+
+      - name: Setup Node.js & Java
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Build Android APK
+        working-directory: /tmp/src
+        run: |
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx cap sync android
+          python3 -c '
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          txt = p.read_text(encoding="utf-8")
+          for perm in [
+              "<uses-permission android:name=\"android.permission.INTERNET\" />",
+              "<uses-permission android:name=\"android.permission.RECORD_AUDIO\" />",
+          ]:
+              if perm not in txt:
+                  txt = txt.replace("<application", perm + "\n    <application", 1)
+          p.write_text(txt, encoding="utf-8")
+          '
+          cd android && ./gradlew assembleDebug
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lisan-pro-debug-apk
+          path: /tmp/src/android/app/build/outputs/apk/debug/app-debug.apk
