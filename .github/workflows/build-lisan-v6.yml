@@ -1,0 +1,124 @@
+name: Deploy Lisan Pro AI and Build APK
+
+on:
+  push:
+    paths:
+      - "*.zip"
+      - "**/*.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract uploaded project ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP_FILE="$(find . -type f -name '*.zip' -not -path './.git/*' | head -n 1)"
+          test -n "$ZIP_FILE" || { echo "No project ZIP found"; exit 1; }
+          mkdir -p /tmp/lisan-source
+          unzip -q "$ZIP_FILE" -d /tmp/lisan-source
+          test -f /tmp/lisan-source/package.json || { echo "package.json must be at ZIP root"; exit 1; }
+          cp -a /tmp/lisan-source/. "$GITHUB_WORKSPACE/"
+
+      - name: Validate required GitHub configuration
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GEMINI_KEY: ${{ secrets.GEMINI_API_KEY }}
+          WORKER_URL: ${{ vars.LISAN_WORKER_URL }}
+        run: |
+          test -n "$CF_TOKEN" || { echo "Missing secret CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$CF_ACCOUNT" || { echo "Missing secret CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          test -n "$GEMINI_KEY" || { echo "Missing secret GEMINI_API_KEY"; exit 1; }
+          test -n "$WORKER_URL" || { echo "Missing variable LISAN_WORKER_URL"; exit 1; }
+          case "$WORKER_URL" in https://*.workers.dev) ;; *) echo "LISAN_WORKER_URL must be the HTTPS workers.dev URL"; exit 1;; esac
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Deploy Gemini proxy to Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@3 deploy --config wrangler.toml
+
+      - name: Store Gemini key as Cloudflare Worker secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          printf '%s' "$GEMINI_API_KEY" | npx --yes wrangler@3 secret put GEMINI_API_KEY --config wrangler.toml
+
+      - name: Configure app with Worker URL
+        env:
+          WORKER_URL: ${{ vars.LISAN_WORKER_URL }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const file = 'www/index.html';
+          let html = fs.readFileSync(file, 'utf8');
+          const marker = '"PASTE_YOUR_CLOUDFLARE_WORKER_URL_HERE"';
+          if (!html.includes(marker)) throw new Error('Worker URL placeholder not found in www/index.html');
+          const url = process.env.WORKER_URL.replace(/\/$/, '');
+          html = html.replace(marker, JSON.stringify(url));
+          fs.writeFileSync(file, html);
+          NODE
+
+      - name: Install app dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Verify app source
+        run: npm run verify
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Add Android and sync Capacitor
+        run: |
+          if [ ! -d android ]; then npx cap add android; fi
+          npx cap sync android
+
+      - name: Ensure Android permissions
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          text = p.read_text(encoding="utf-8")
+          marker = "<application"
+          for permission in [
+              '    <uses-permission android:name="android.permission.INTERNET" />',
+              '    <uses-permission android:name="android.permission.RECORD_AUDIO" />',
+          ]:
+              if permission not in text:
+                  text = text.replace(marker, permission + "\n    " + marker, 1)
+          p.write_text(text, encoding="utf-8")
+          PY
+
+      - name: Build Android debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lisan-pro-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
