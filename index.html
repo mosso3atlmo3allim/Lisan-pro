@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1020" />
+  <link rel="manifest" href="manifest.json" />
+  <title>لِسان Pro — استوديو تعلم اللغات بالذكاء الاصطناعي</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a31;
+      --panel-2: #182240;
+      --text: #eef3ff;
+      --muted: #9fb0d6;
+      --accent: #5b8cff;
+      --accent-2: #22d3ee;
+      --warn: #f59e0b;
+      --ok: #10b981;
+      --border: rgba(255, 255, 255, 0.1);
+    }
+    body.light {
+      --bg: #f4f7fc;
+      --panel: #ffffff;
+      --panel-2: #eef3fa;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: rgba(15, 23, 42, 0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Cairo", "Inter", system-ui, sans-serif;
+      background: radial-gradient(circle at 20% 0%, rgba(91,140,255,0.16), transparent 45%), var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; }
+    .badge { font-size: 0.72rem; padding: 2px 8px; border-radius: 999px; background: rgba(91,140,255,0.18); color: var(--accent-2); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, select, input, textarea {
+      font-family: inherit; color: var(--text); background: var(--panel-2);
+      border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; font-size: 0.9rem;
+    }
+    button { cursor: pointer; font-weight: 600; transition: 0.15s ease; }
+    button:hover { transform: translateY(-1px); border-color: var(--accent); }
+    button.primary { background: linear-gradient(135deg, var(--accent), #3b66f5); color: #fff; border: none; }
+    .layout {
+      display: grid; grid-template-columns: 310px 1fr; gap: 16px;
+      padding: 16px; max-width: 1280px; width: 100%; margin: 0 auto; flex: 1;
+    }
+    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+    .sidebar { display: flex; flex-direction: column; gap: 14px; }
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+    .field label { font-size: 0.82rem; color: var(--muted); }
+    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .stat { background: var(--panel-2); padding: 10px; border-radius: 12px; text-align: center; }
+    .stat strong { display: block; font-size: 1.15rem; color: var(--accent-2); }
+    .chat-wrap { display: flex; flex-direction: column; height: calc(100vh - 125px); min-height: 520px; }
+    .messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-bottom: 10px; }
+    .msg { max-width: 82%; padding: 12px 14px; border-radius: 14px; line-height: 1.65; white-space: pre-line; }
+    .msg.user { align-self: flex-start; background: rgba(91,140,255,0.2); border: 1px solid rgba(91,140,255,0.35); }
+    .msg.ai { align-self: flex-end; background: var(--panel-2); border: 1px solid var(--border); }
+    .correction { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(245,158,11,0.12); border-right: 3px solid var(--warn); font-size: 0.85rem; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .chip { font-size: 0.8rem; padding: 5px 10px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); cursor: pointer; }
+    .composer { display: flex; gap: 8px; border-top: 1px solid var(--border); padding-top: 10px; }
+    .composer input { flex: 1; }
+    .voice-modal {
+      position: fixed; inset: 0; background: rgba(7,11,22,0.94); backdrop-filter: blur(8px);
+      display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; z-index: 50; padding: 20px;
+    }
+    .voice-modal.open { display: flex; }
+    .robot-box { width: 170px; height: 170px; border-radius: 38px; background: var(--panel); border: 2px solid var(--accent-2); display: grid; place-items: center; box-shadow: 0 0 40px rgba(34,211,238,0.22); }
+    .robot-box.correcting { border-color: var(--warn); box-shadow: 0 0 40px rgba(245,158,11,0.32); }
+    .eyes { display: flex; gap: 28px; }
+    .eye { width: 24px; height: 24px; border-radius: 50%; background: var(--accent-2); animation: pulse 1.8s infinite ease-in-out; }
+    .robot-box.correcting .eye { background: var(--warn); }
+    @keyframes pulse { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(0.25); } }
+    .status-pill { padding: 6px 14px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); font-size: 0.9rem; }
+    .banner { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>لِسان Pro</span>
+      <span class="badge">Ready v3</span>
+    </div>
+    <div class="actions">
+      <button id="voiceModeBtn" class="primary">المحادثة الصوتية</button>
+      <button id="exportVocabBtn">تصدير المفردات</button>
+      <button id="themeBtn">الوضع النهاري</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <div class="card">
+        <div class="field">
+          <label>مفتاح Gemini API (محلي فقط)</label>
+          <input id="apiKeyInput" type="password" placeholder="AIza..." />
+        </div>
+        <div class="field">
+          <label>اللغة المستهدفة</label>
+          <select id="langSelect">
+            <option value="en-US">الإنجليزية (English)</option>
+            <option value="fr-FR">الفرنسية (Français)</option>
+            <option value="es-ES">الإسبانية (Español)</option>
+            <option value="de-DE">الألمانية (Deutsch)</option>
+            <option value="ja-JP">اليابانية (日本語)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>المستوى</label>
+          <select id="levelSelect">
+            <option value="A1-A2">مبتدئ (A1-A2)</option>
+            <option value="B1-B2" selected>متوسط (B1-B2)</option>
+            <option value="C1-C2">متقدم (C1-C2)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>السيناريو</label>
+          <input id="scenarioInput" value="محادثة في مقهى" />
+        </div>
+        <div class="field">
+          <label>سرعة النطق: <span id="rateLabel">0.95x</span></label>
+          <input id="rateInput" type="range" min="0.6" max="1.2" step="0.05" value="0.95" />
+        </div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:0.85rem;">
+          <input id="autoCorrectVoice" type="checkbox" checked />
+          نطق التصحيح تلقائياً في الوضع الصوتي
+        </label>
+        <div id="netBanner" class="banner">وضع الاتصال: جاهز</div>
+      </div>
+
+      <div class="card">
+        <div class="stats-grid">
+          <div class="stat"><strong id="xpVal">0</strong><span>XP</span></div>
+          <div class="stat"><strong id="streakVal">1</strong><span>أيام متتالية</span></div>
+          <div class="stat"><strong id="vocabCount">0</strong><span>مفردات</span></div>
+          <div class="stat"><strong id="accuracyVal">100%</strong><span>الدقة</span></div>
+        </div>
+      </div>
+    </aside>
+
+    <section class="card chat-wrap">
+      <div id="messages" class="messages">
+        <div class="msg ai">مرحباً بك في <strong>لِسان Pro</strong>! ابدأ المحادثة نصياً أو افتح وضع <strong>المحادثة الصوتية</strong> ليتحدث معك الروبوت ويصحح أخطاءك نطقاً.</div>
+      </div>
+      <div id="suggestions" class="chips"></div>
+      <form id="composer" class="composer">
+        <input id="promptInput" placeholder="اكتب رسالتك هنا..." autocomplete="off" />
+        <button type="button" id="micBtn">🎤</button>
+        <button type="submit" class="primary">إرسال</button>
+      </form>
+    </section>
+  </main>
+
+  <div id="voiceModal" class="voice-modal" role="dialog" aria-modal="true">
+    <div id="robotBox" class="robot-box">
+      <div class="eyes"><div class="eye"></div><div class="eye"></div></div>
+    </div>
+    <div id="voiceStatus" class="status-pill">مستعد للحوار</div>
+    <p id="voiceTranscript" style="max-width:560px;text-align:center;color:var(--muted);"></p>
+    <div class="actions">
+      <button id="voiceListenBtn" class="primary">تحدث الآن</button>
+      <button id="stopSpeechBtn">إيقاف الصوت</button>
+      <button id="closeVoiceBtn">العودة للدردشة</button>
+    </div>
+  </div>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+    }
+    const updateNetBanner = () => {
+      document.getElementById("netBanner").textContent = navigator.onLine
+        ? "وضع الاتصال: متصل (يدعم Gemini + وضع تجريبي)"
+        : "وضع الاتصال: غير متصل (الواجهة والمفردات محفوظة)";
+    };
+    window.addEventListener("online", updateNetBanner);
+    window.addEventListener("offline", updateNetBanner);
+    updateNetBanner();
+
+    const state = {
+      xp: Number(localStorage.getItem("lisan_xp") || 0),
+      streak: Number(localStorage.getItem("lisan_streak") || 1),
+      vocab: JSON.parse(localStorage.getItem("lisan_vocab") || "[]"),
+      turns: 0,
+      errors: 0
+    };
+    const $ = (id) => document.getElementById(id);
+    const apiKeyInput = $("apiKeyInput");
+    apiKeyInput.value = localStorage.getItem("lisan_gemini_key") || "";
+    apiKeyInput.addEventListener("change", () => localStorage.setItem("lisan_gemini_key", apiKeyInput.value.trim()));
+
+    $("themeBtn").addEventListener("click", () => {
+      document.body.classList.toggle("light");
+      $("themeBtn").textContent = document.body.classList.contains("light") ? "الوضع الليلي" : "الوضع النهاري";
+    });
+    $("rateInput").addEventListener("input", () => { $("rateLabel").textContent = $("rateInput").value + "x"; });
+
+    $("exportVocabBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state.vocab, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = "lisan-vocab.json"; a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    function refreshStats() {
+      $("xpVal").textContent = state.xp;
+      $("streakVal").textContent = state.streak;
+      $("vocabCount").textContent = state.vocab.length;
+      const acc = state.turns ? Math.max(0, Math.round(((state.turns - state.errors) / state.turns) * 100)) : 100;
+      $("accuracyVal").textContent = acc + "%";
+      localStorage.setItem("lisan_xp", String(state.xp));
+      localStorage.setItem("lisan_vocab", JSON.stringify(state.vocab));
+    }
+    refreshStats();
+
+    function speak(text, lang, rate = 0.95) {
+      return new Promise((resolve) => {
+        if (!("speechSynthesis" in window)) return resolve();
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = lang; u.rate = rate;
+        u.onend = resolve; u.onerror = resolve;
+        window.speechSynthesis.speak(u);
+      });
+    }
+
+    async function speakVoiceTurn(data, lang) {
+      const rate = Number($("rateInput").value) || 0.95;
+      const robotBox = $("robotBox");
+      if ($("autoCorrectVoice").checked && data.correction && data.correction.corrected) {
+        robotBox.classList.add("correcting");
+        $("voiceStatus").textContent = "يصحح الخطأ نطقاً...";
+        if (data.correction.spokenCorrectionAr) await speak(data.correction.spokenCorrectionAr, "ar-SA", 1.0);
+        await speak(data.correction.corrected, lang, Math.max(0.65, rate - 0.1));
+        robotBox.classList.remove("correcting");
+      }
+      $("voiceStatus").textContent = "يتحدث...";
+      await speak(data.reply, lang, rate);
+      $("voiceStatus").textContent = "مستعد للحوار";
+    }
+
+    function appendMsg(role, text, correction = null) {
+      const div = document.createElement("div");
+      div.className = "msg " + role;
+      div.textContent = text;
+      if (correction && correction.corrected) {
+        const c = document.createElement("div");
+        c.className = "correction";
+        c.innerHTML = `<strong>تصحيح:</strong> ${correction.corrected}<br/><small>${correction.spokenCorrectionAr || ""}</small>`;
+        div.appendChild(c);
+      }
+      $("messages").appendChild(div);
+      $("messages").scrollTop = $("messages").scrollHeight;
+    }
+
+    async function sendTurn(text, fromVoice = false) {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      appendMsg("user", trimmed);
+      state.turns += 1; state.xp += 10;
+
+      const key = apiKeyInput.value.trim();
+      const lang = $("langSelect").value;
+      let data;
+
+      if (!key || !navigator.onLine) {
+        data = {
+          reply: "Great start! Tell me what you would like to order today.",
+          translation: "بداية رائعة! أخبرني بما تود طلبه اليوم.",
+          correction: trimmed.split(" ").length < 3 ? {
+            corrected: "I would like a cup of coffee, please.",
+            spokenCorrectionAr: "حاول استخدام جملة كاملة عند الطلب، هكذا:"
+          } : null,
+          suggestedReplies: ["I'd like an espresso.", "Can I see the menu?"]
+        };
+      } else {
+        try {
+          const systemPrompt = `You are Lisan Pro, a friendly language tutor. Target language: ${lang}, level: ${$("levelSelect").value}, scenario: ${$("scenarioInput").value}. Respond strictly as JSON with keys: reply, translation, correction (null or {corrected, spokenCorrectionAr}), newVocab (null or {word, meaning}), suggestedReplies (array of 2-3 short strings).`;
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts: [{ text: `${systemPrompt}
+User: ${trimmed}` }] }],
+              generationConfig: { responseMimeType: "application/json" }
+            })
+          });
+          const json = await res.json();
+          const raw = json?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+          data = JSON.parse(raw);
+        } catch {
+          data = {
+            reply: "Let's keep practicing! Could you repeat that more slowly?",
+            translation: "لنستمر في التدريب! هل يمكنك إعادة ذلك ببطء؟",
+            correction: null,
+            suggestedReplies: ["Sure, here it is.", "What does that mean?"]
+          };
+        }
+      }
+
+      if (data.correction && data.correction.corrected) state.errors += 1;
+      if (data.newVocab && data.newVocab.word) {
+        state.vocab.unshift(data.newVocab);
+        state.vocab = state.vocab.slice(0, 100);
+      }
+      refreshStats();
+
+      appendMsg("ai", `${data.reply || ""}
+(${data.translation || ""})`, data.correction);
+
+      $("suggestions").innerHTML = "";
+      (data.suggestedReplies || []).forEach((s) => {
+        const chip = document.createElement("button");
+        chip.className = "chip"; chip.textContent = s;
+        chip.onclick = () => sendTurn(s, fromVoice);
+        $("suggestions").appendChild(chip);
+      });
+
+      if (fromVoice) await speakVoiceTurn(data, lang);
+      else if (data.reply) speak(data.reply, lang, Number($("rateInput").value) || 0.95);
+    }
+
+    $("composer").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = $("promptInput").value;
+      $("promptInput").value = "";
+      sendTurn(val, false);
+    });
+
+    function startRecognition(fromVoiceModal) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return alert("المتصفح لا يدعم التعرف على الصوت.");
+      const rec = new SR();
+      rec.lang = $("langSelect").value;
+      if (fromVoiceModal) $("voiceStatus").textContent = "أستمع إليك...";
+      rec.onresult = (ev) => {
+        const transcript = ev.results[0][0].transcript;
+        if (fromVoiceModal) $("voiceTranscript").textContent = transcript;
+        sendTurn(transcript, fromVoiceModal);
+      };
+      rec.onerror = () => {
+        if (fromVoiceModal) $("voiceStatus").textContent = "تعذر السماع، حاول مجدداً";
+      };
+      rec.start();
+    }
+
+    $("micBtn").addEventListener("click", () => startRecognition(false));
+    $("voiceModeBtn").addEventListener("click", () => $("voiceModal").classList.add("open"));
+    $("closeVoiceBtn").addEventListener("click", () => { window.speechSynthesis?.cancel(); $("voiceModal").classList.remove("open"); });
+    $("stopSpeechBtn").addEventListener("click", () => { window.speechSynthesis?.cancel(); $("voiceStatus").textContent = "تم إيقاف الصوت"; });
+    $("voiceListenBtn").addEventListener("click", () => { window.speechSynthesis?.cancel(); startRecognition(true); });
+  </script>
+</body>
+</html>
