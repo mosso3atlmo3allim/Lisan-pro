@@ -1,71 +1,67 @@
 name: Build Lisan Pro APK
 
 on:
+  workflow_dispatch:
   push:
     branches: [ "main" ]
-  workflow_dispatch:
 
 jobs:
-  build:
+  build-android:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify project files
+      - name: Prepare www bundle
         run: |
-          test -f package.json
-          test -f capacitor.config.json
-          test -f www/index.html
-          test -f www/manifest.json
-          test -f www/sw.js
+          mkdir -p www
+          [ -f index.html ] && cp index.html www/index.html
+          [ -f manifest.json ] && cp manifest.json www/manifest.json
+          [ -f sw.js ] && cp sw.js www/sw.js
+          test -f www/index.html && test -f capacitor.config.json
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "20"
-          cache: "npm"
 
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: "temurin"
-          java-version: "21"
+          java-version: "17"
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
 
-      - name: Ensure Android platform exists
+      - name: Add and sync Android
         run: |
           if [ ! -d "android" ]; then
             npx cap add android
           fi
           npx cap sync android
 
-      - name: Inject Internet and Audio permissions
+      - name: Grant permissions
         run: |
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          python3 - <<'PY'
+          python3 -c '
           from pathlib import Path
           p = Path("android/app/src/main/AndroidManifest.xml")
-          xml = p.read_text(encoding="utf-8")
-          perms = [
-              '<uses-permission android:name="android.permission.INTERNET" />',
-              '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
-              '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
-          ]
-          for perm in perms:
-              if perm not in xml:
-                  xml = xml.replace("<application", perm + "\n    <application", 1)
-          p.write_text(xml, encoding="utf-8")
-          PY
+          txt = p.read_text(encoding="utf-8")
+          for perm in [
+              "<uses-permission android:name=\"android.permission.INTERNET\" />",
+              "<uses-permission android:name=\"android.permission.RECORD_AUDIO\" />",
+          ]:
+              if perm not in txt:
+                  txt = txt.replace("<application", perm + "\n    <application", 1)
+          p.write_text(txt, encoding="utf-8")
+          '
 
-      - name: Build debug APK
+      - name: Build Debug APK
         working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug
+        run: ./gradlew assembleDebug
 
-      - name: Upload APK artifact
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: lisan-pro-debug-apk
