@@ -1,0 +1,8 @@
+{
+  "appId": "com.lisan.pro",
+  "appName": "Lisan Pro",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
